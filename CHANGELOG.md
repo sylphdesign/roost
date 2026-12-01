@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.4 — 2026-12-01
+
+### Added
+- **Unsubscribe in one click.** A newsletter now has an **Unsubscribe** button in the open email (top bar) and on its row in the list (show it with the pointer). The key is ⇧X.
+  - Roost uses the sender's one-click unsubscribe when the email has one. Nothing opens, and Roost sends no cookies or sign-in.
+  - If not, Roost sends the unsubscribe email that the sender asks for, from your Gmail.
+  - If not, Roost opens the sender's unsubscribe page in your browser.
+  - After it is done, the button says **Unsubscribed**, and a message lets you archive the email.
+- **Safe by design:** one-click goes only to public `https` addresses (never this Mac or your home network). The screen gives Roost only the email; Roost reads the address from the email itself.
+
 ## 0.2.3 — 2026-11-27
 
 ### Safer

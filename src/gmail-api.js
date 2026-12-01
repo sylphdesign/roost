@@ -113,6 +113,56 @@ function parsePayload(payload) {
   return out;
 }
 
+// ---------- unsubscribe (List-Unsubscribe, RFC 2369 and one-click RFC 8058) ----------
+
+// "<mailto:a@b.com?subject=x>, <https://x.com/u>" → { http, mailto, oneClick }. null if there is nothing usable.
+function parseListUnsubscribe(listValue, postValue) {
+  const out = { http: null, mailto: null, oneClick: false };
+  for (const m of String(listValue || '').matchAll(/<\s*([^>]+?)\s*>/g)) {
+    const u = m[1].replace(/\s+/g, '');
+    if (!out.mailto && /^mailto:/i.test(u)) out.mailto = u;
+    else if (!out.http && /^https?:\/\//i.test(u)) out.http = u;
+  }
+  if (!out.http && !out.mailto) return null;
+  out.oneClick = !!out.http && /List-Unsubscribe\s*=\s*One-Click/i.test(String(postValue || ''));
+  return out;
+}
+
+// mailto:list@x.com?subject=unsubscribe&body=… → { to, subject, body }. null if not one plain address.
+function parseMailto(u) {
+  let url;
+  try { url = new URL(u); } catch { return null; }
+  if (url.protocol !== 'mailto:') return null;
+  const to = decodeURIComponent(url.pathname || '').trim();
+  if (!/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(to)) return null;
+  const subject = (url.searchParams.get('subject') || 'Unsubscribe').replace(/[\r\n]+/g, ' ').slice(0, 200);
+  const body = (url.searchParams.get('body') || 'Unsubscribe').slice(0, 2000);
+  return { to, subject, body };
+}
+
+// A link in the email body whose text or address says "unsubscribe" (used when the email has no header).
+function findUnsubscribeLink(html) {
+  for (const m of String(html || '').matchAll(/<a\b[^>]*?\bhref\s*=\s*["']?(https?:\/\/[^"'\s>]+)["']?[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const href = decodeHtmlEntities(m[1]);
+    const text = m[2].replace(/<[^>]*>/g, ' ');
+    if (/unsubscribe|opt[\s-]?out|email preferences|manage (your )?subscription/i.test(text) || /unsubscribe|optout|opt-out/i.test(href)) return href;
+  }
+  return null;
+}
+
+// One-click unsubscribe sends a POST to an address from the email. Only public https addresses:
+// never this Mac, the local network or a plain http page.
+function safeUnsubscribeUrl(u, { allowLocal = false } = {}) {
+  let url;
+  try { url = new URL(u); } catch { return false; }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const local = host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')
+    || /^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    || host === '::1' || /^f[cd]/.test(host) || /^fe80:/.test(host) || !host.includes('.') && !host.includes(':');
+  if (allowLocal && local && url.protocol === 'http:') return true;
+  return url.protocol === 'https:' && !local && !url.username && !url.password;
+}
+
 function encodeHeaderValue(v) {
   const s = String(v || '').replace(/[\r\n]+/g, ' ');
   return /[^\x20-\x7E]/.test(s) ? `=?UTF-8?B?${Buffer.from(s, 'utf8').toString('base64')}?=` : s;
@@ -611,7 +661,7 @@ class GmailAccount extends GoogleAccount {
       const hit = t.historyId && cache.get(t.id);
       if (hit && hit.historyId === t.historyId) return hit.summary;
       const full = await this.api('GET', `/gmail/v1/users/me/threads/${t.id}`, {
-        query: { format: 'metadata', metadataHeaders: ['From', 'Subject', 'Date'] },
+        query: { format: 'metadata', metadataHeaders: ['From', 'Subject', 'Date', 'List-Unsubscribe', 'List-Unsubscribe-Post'] },
       }).catch(() => null);
       if (!full) return null;
       const summary = summarizeThread(full, t.snippet);
@@ -650,7 +700,51 @@ class GmailAccount extends GoogleAccount {
       };
     });
     const first = messages[0] || {};
-    return { thread: { id: t.id, subject: first.subject || '', labelIds: [...new Set((t.messages || []).flatMap((m) => m.labelIds || []))], messages } };
+    const unsub = unsubscribeWay(unsubscribeInfo(t.messages || []), messages);
+    return {
+      thread: {
+        id: t.id, subject: first.subject || '', labelIds: [...new Set((t.messages || []).flatMap((m) => m.labelIds || []))], messages,
+        unsubscribe: unsub ? unsub.kind : null,
+      },
+    };
+  }
+
+  // Unsubscribe from the sender of a thread. The renderer gives only the thread id: Roost reads the
+  // address from the email itself, so a page cannot make Roost send a request to any address it likes.
+  // Order: one-click (a POST, nothing opens), then an email to the list, then the sender's web page.
+  async unsubscribe({ id }) {
+    if (!id) throw new ApiError('No email chosen.');
+    const t = await this.api('GET', `/gmail/v1/users/me/threads/${encodeURIComponent(id)}`, { query: { format: 'full' } });
+    const messages = (t.messages || []).map((m) => ({ html: parsePayload(m.payload).html }));
+    const way = unsubscribeWay(unsubscribeInfo(t.messages || []), messages);
+    if (!way) throw new ApiError('This email has no unsubscribe link.');
+    const last = (t.messages || [])[(t.messages || []).length - 1];
+    const sender = parseAddress(header(last?.payload?.headers, 'From'));
+    const who = sender.name || sender.email || 'this sender';
+    const allowLocal = !!(testEnv('ROOST_GMAIL_API_BASE') || this.allowLocalUnsubscribe);
+    if (way.oneClick && safeUnsubscribeUrl(way.oneClick, { allowLocal })) {
+      try {
+        // RFC 8058: a plain POST, no cookies, no sign-in. Do not follow redirects.
+        const res = await this.fetchWithTimeout(way.oneClick, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: 'List-Unsubscribe=One-Click',
+          redirect: 'manual',
+          credentials: 'omit',
+        });
+        if (res.status >= 200 && res.status < 400) return { method: 'one-click', done: true, from: who, fromEmail: sender.email };
+      } catch { /* try the next way */ }
+    }
+    const mail = way.mailto && parseMailto(way.mailto);
+    if (mail) {
+      await this.send({ to: mail.to, subject: mail.subject, body: mail.body });
+      return { method: 'email', done: true, from: who, fromEmail: sender.email, to: mail.to };
+    }
+    if (way.web) {
+      this.deps.openExternal(way.web);
+      return { method: 'web', done: false, from: who, fromEmail: sender.email };
+    }
+    throw new ApiError(`Could not unsubscribe from ${who}. Try the link at the bottom of the email.`);
   }
 
   async inlineImages(messageId, html, inline) {
@@ -881,7 +975,38 @@ function summarizeThread(t, snippet) {
     hasAttachments: msgs.some((m) => /^multipart\/mixed/i.test(m.payload?.mimeType || '')),
     messageCount: msgs.length,
     labelIds: labels,
+    canUnsubscribe: !!unsubscribeInfo(msgs),
   };
+}
+
+// How Roost can unsubscribe: from the header first, else a link in the email body.
+// kind (for the screen): 'one-click' | 'email' | 'web'.
+function unsubscribeWay(info, messages) {
+  const bodyLink = () => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const l = findUnsubscribeLink(messages[i].html);
+      if (l) return l;
+    }
+    return null;
+  };
+  if (info) {
+    const web = info.http || bodyLink();
+    const kind = info.oneClick ? 'one-click' : info.mailto && parseMailto(info.mailto) ? 'email' : web ? 'web' : null;
+    if (!kind) return null;
+    return { kind, oneClick: info.oneClick ? info.http : null, mailto: info.mailto, web };
+  }
+  const web = bodyLink();
+  return web ? { kind: 'web', oneClick: null, mailto: null, web } : null;
+}
+
+// The newest message in the thread that has a List-Unsubscribe header.
+function unsubscribeInfo(msgs) {
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const h = msgs[i].payload?.headers;
+    const info = parseListUnsubscribe(header(h, 'List-Unsubscribe'), header(h, 'List-Unsubscribe-Post'));
+    if (info) return info;
+  }
+  return null;
 }
 
 // Gmail snippets contain HTML entities such as &#39; and &amp;.
@@ -902,10 +1027,11 @@ function decodeHtmlEntities(s) {
 const PRIMARY_UNREAD_Q = 'is:unread -category:promotions -category:social -category:updates -category:forums';
 
 const CONTRACT = ['getStatus', 'saveClientConfig', 'signIn', 'signOut', 'listLabels', 'listThreads', 'getThread',
-  'modifyThread', 'trashThread', 'untrashThread', 'send', 'listContacts', 'pickAttachments', 'downloadAttachment', 'openExternal'];
+  'modifyThread', 'trashThread', 'untrashThread', 'send', 'listContacts', 'pickAttachments', 'downloadAttachment', 'openExternal', 'unsubscribe'];
 
 module.exports = {
   GoogleAccount, GmailAccount, GmailStore, ApiError, CONTRACT, ENDPOINTS, mapLimit, quotaCost, isRateLimited,
   // helpers for tests
   decodeWords, parseAddress, splitAddresses, parsePayload, buildRawMessage, b64url, fromB64url, summarizeThread, decodeHtmlEntities,
+  parseListUnsubscribe, parseMailto, findUnsubscribeLink, safeUnsubscribeUrl, unsubscribeWay,
 };
