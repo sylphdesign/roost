@@ -685,6 +685,7 @@ const SHORTCUTS = [
     ['#', 'Delete (ticked or this email)'],
     ['s', 'Star / unstar'],
     ['⇧U', 'Mark as unread'],
+    ['⇧X', 'Unsubscribe from a newsletter'],
     ['r  /  a  /  f', 'Reply / reply all / forward'],
     ['Esc', 'Close'],
     ['?', 'This list'],
