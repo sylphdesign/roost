@@ -48,6 +48,7 @@
     external: ['M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6', 'M15 3h6v6', 'M10 14L21 3'],
     unread: ['M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M22 6l-10 7L2 6'],
     sparkle: ['M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z', 'M19 15v5', 'M16.5 17.5h5', 'M5 2v4', 'M3 4h4'],
+    unsubscribe: ['M13.73 21a2 2 0 0 1-3.46 0', 'M18.63 13A17.89 17.89 0 0 1 18 8', 'M6.26 6.26A5.94 5.94 0 0 0 6 8c0 7-3 9-3 9h14', 'M18 8a6 6 0 0 0-9.33-5', 'M1 1l22 22'],
   };
 
   const AVATAR_COLORS = ['#7c6cff', '#e0679a', '#3fb47d', '#e39a3b', '#4d9de0', '#c05fd6', '#d9614c', '#2fa8a0'];
@@ -978,6 +979,12 @@
     if (state.labelId !== 'TRASH' || state.q) {
       actions.appendChild(iconButton('trash', 'Delete', (e) => { e.stopPropagation(); trashIds([t.id]); }, { cls: 'danger' }));
     }
+    if (t.canUnsubscribe && !isUnsubscribed(t.fromEmail)) {
+      actions.appendChild(iconButton('unsubscribe', 'Unsubscribe from ' + fromOf(t.from), (e) => {
+        e.stopPropagation();
+        unsubscribeThread(t.id, e.currentTarget);
+      }, { cls: 'unsub-btn' }));
+    }
     row.appendChild(actions);
 
     const star = iconButton('star', t.starred ? 'Unstar' : 'Star', (e) => {
@@ -1254,6 +1261,16 @@
     add(labeledButton('unread', 'Unread', 'Mark as unread (⇧U)', () => markOpenUnread()));
     const starred = !disabled && threadIsStarred(thread);
     add(iconButton('star', starred ? 'Unstar (s)' : 'Star (s)', () => toggleStar(thread.id), { cls: starred ? 'active' : '', filled: starred }));
+    if (!disabled && thread.unsubscribe) {
+      const sender = threadSender(thread);
+      if (isUnsubscribed(sender.email)) {
+        const b = labeledButton('unsubscribe', 'Unsubscribed', 'You unsubscribed from ' + fromOf(sender.name), () => {}, 'unsub-btn done');
+        b.disabled = true;
+        bar.appendChild(b);
+      } else {
+        bar.appendChild(labeledButton('unsubscribe', 'Unsubscribe', 'Unsubscribe from ' + fromOf(sender.name) + ' (⇧X)', (e) => unsubscribeThread(thread.id, e.currentTarget), 'unsub-btn'));
+      }
+    }
     bar.appendChild(el('span', 'spacer'));
     add(labeledButton('sparkle', 'Summary', 'Summarize this conversation (AI)', () => summarizeOpen(), 'ai-summarize-btn'));
     if (!onePane()) {
@@ -3324,6 +3341,61 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Unsubscribe
+  // ---------------------------------------------------------------------------
+
+  // Senders you unsubscribed from (per Gmail account), so the button does not come back on their older emails.
+  function unsubKey() { return 'roost.unsubscribed.' + (state.email || ''); }
+  function unsubscribedSet() {
+    if (!state.unsubscribed || state.unsubscribedKey !== unsubKey()) {
+      state.unsubscribedKey = unsubKey();
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(unsubKey()) || '[]'); } catch { /* storage off */ }
+      state.unsubscribed = new Set(Array.isArray(list) ? list : []);
+    }
+    return state.unsubscribed;
+  }
+  function isUnsubscribed(email) { return !!email && unsubscribedSet().has(String(email).toLowerCase()); }
+  function markUnsubscribed(email) {
+    if (!email) return;
+    const s = unsubscribedSet();
+    s.add(String(email).toLowerCase());
+    try { localStorage.setItem(unsubKey(), JSON.stringify([...s].slice(-2000))); } catch { /* storage off */ }
+  }
+
+  // Sender of the newest message in an open thread.
+  function threadSender(thread) {
+    const msgs = (thread && thread.messages) || [];
+    const m = msgs[msgs.length - 1] || {};
+    const row = state.threads.find((x) => x.id === (thread && thread.id));
+    return { name: m.from || (row && row.from) || '', email: m.fromEmail || (row && row.fromEmail) || '' };
+  }
+
+  // One click: Roost uses the email's own unsubscribe way (one-click, an email to the list, or the web page).
+  async function unsubscribeThread(id, btn) {
+    if (state.unsubBusy) return;
+    state.unsubBusy = true;
+    if (btn) { btn.disabled = true; btn.classList.add('busy'); }
+    const row = state.threads.find((x) => x.id === id);
+    toast('Unsubscribing from ' + fromOf(row ? row.from : threadSender(state.openThread).name) + '…');
+    const r = await call('unsubscribe', { id });
+    state.unsubBusy = false;
+    if (!r.ok) {
+      if (btn) { btn.disabled = false; btn.classList.remove('busy'); }
+      return toast(errText(r), { error: true });
+    }
+    const who = fromOf(r.from);
+    if (r.done) markUnsubscribed(r.fromEmail || (row && row.fromEmail));
+    const inInbox = row ? (row.labelIds || []).includes('INBOX') : state.openThread && threadInInbox(state.openThread);
+    const text = r.method === 'web' ? 'Opened ' + who + '’s unsubscribe page in your browser' : 'Unsubscribed from ' + who;
+    if (r.done) {
+      for (const t of state.threads) if (isUnsubscribed(t.fromEmail)) updateRow(t.id);
+      if (state.openThread) rerenderToolbar();
+    } else if (btn) { btn.disabled = false; btn.classList.remove('busy'); }
+    toast(text, inInbox ? { action: 'Archive', onAction: () => (state.openThread && state.openThread.id === id ? archiveOpen() : archiveIds([id])) } : {});
+  }
+
+  // ---------------------------------------------------------------------------
   // Toasts
   // ---------------------------------------------------------------------------
 
@@ -3407,6 +3479,13 @@
         toggleStar(id);
       },
       U: () => { if (!state.openThread) return false; markOpenUnread(); },
+      X: () => {
+        const t = state.openThread;
+        if (t) { if (!t.unsubscribe || isUnsubscribed(threadSender(t).email)) return false; unsubscribeThread(t.id); return; }
+        const row = state.threads[state.cursor];
+        if (!row || !row.canUnsubscribe || isUnsubscribed(row.fromEmail)) return false;
+        unsubscribeThread(row.id);
+      },
       '?': () => call('showShortcuts'),
       '\\': () => { if (!state.openId || onePane()) return false; toggleListCollapsed(); },
       // Next / previous inbox tab (Primary, Promotions …)
