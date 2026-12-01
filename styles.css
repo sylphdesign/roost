@@ -76,6 +76,12 @@ h3 { font-size: clamp(22px, 2.2vw, 30px); letter-spacing: -0.01em; margin-bottom
 .feature li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
 .shot { border-radius: 12px; overflow: hidden; box-shadow: 0 30px 80px #0008, 0 0 0 1px #ffffff14; transition: transform .5s ease; }
 .shot:hover { transform: translateY(-4px); }
+.shot-stack { margin: 0; display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
+.shot-stack .shot { max-width: 100%; }
+.shot-stack .shot:nth-child(2), .shot-stack .shot:nth-child(3) { width: 62%; }
+.shot-stack img { display: block; width: 100%; height: auto; }
+.release-shot { display: block; width: 100%; height: auto; border-radius: 10px; margin: 14px 0 4px; box-shadow: 0 0 0 1px #ffffff14; }
+@media (max-width: 640px) { .shot-stack .shot:nth-child(2), .shot-stack .shot:nth-child(3) { width: 100%; } }
 
 /* Stats */
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: 1100px; margin: 0 auto; padding: 14vh clamp(16px, 5vw, 64px); text-align: center; }

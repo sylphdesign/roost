@@ -99,6 +99,20 @@
 
     <article class="feature flip reveal">
       <div class="copy">
+        <p class="kicker">New in 0.2.4</p>
+        <h3>Unsubscribe in one click</h3>
+        <p>A newsletter you no longer read gets an <b>Unsubscribe</b> button — in the open email, and on its row in the list. One click, and it is done. Press <kbd>⇧</kbd><kbd>X</kbd> if you like keys.</p>
+        <ul><li>Uses the sender's own one-click unsubscribe when it can — nothing opens</li><li>Else sends the unsubscribe email, or opens the sender's page</li><li>Then archive it right from the message</li></ul>
+      </div>
+      <figure class="shot-stack">
+        <div class="shot"><img src="img/closeup-unsubscribe-email.png" alt="The Unsubscribe button in the top bar of an open newsletter" loading="lazy" width="1568" height="364"></div>
+        <div class="shot"><img src="img/closeup-unsubscribe-list.png" alt="Archive, Delete and Unsubscribe buttons on a newsletter row in the list" loading="lazy" width="758" height="164"></div>
+        <div class="shot"><img src="img/closeup-unsubscribed-toast.png" alt="Message: Unsubscribed from News Digest, with an Archive button" loading="lazy" width="720" height="134"></div>
+      </figure>
+    </article>
+
+    <article class="feature reveal">
+      <div class="copy">
         <h3>Clear out in seconds</h3>
         <p>Delete or archive from the list without opening anything. Tick a few emails — or all of them — and act on the whole group.</p>
         <ul><li><kbd>x</kbd> tick · <kbd>e</kbd> archive · <kbd>#</kbd> delete</li><li>Undo for archive and delete</li></ul>
@@ -106,7 +120,7 @@
       <figure class="shot"><img src="img/02-select-many.jpg" alt="Three emails ticked with archive and delete buttons" loading="lazy" width="1600" height="1000"></figure>
     </article>
 
-    <article class="feature reveal">
+    <article class="feature flip reveal">
       <div class="copy">
         <h3>All done feels done</h3>
         <p>Clear an inbox tab and Roost says so, counts what you cleared today, and shows your next meetings from Google Calendar.</p>
@@ -114,7 +128,7 @@
       <figure class="shot"><img src="img/12-inbox-done.jpg" alt="All done in an empty inbox tab, with two upcoming meetings" loading="lazy" width="1600" height="1000"></figure>
     </article>
 
-    <article class="feature flip reveal">
+    <article class="feature reveal">
       <div class="copy">
         <h3>Search every inbox at once</h3>
         <p>Press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>F</kbd> and type. Results come back grouped by inbox; press Enter to open the email where it lives. Gmail search words like <code>from:</code> and <code>has:attachment</code> work too.</p>
@@ -122,7 +136,7 @@
       <figure class="shot"><img src="img/03-search-all-inboxes.jpg" alt="Search results from three inboxes" loading="lazy" width="1600" height="1000"></figure>
     </article>
 
-    <article class="feature reveal">
+    <article class="feature flip reveal">
       <div class="copy">
         <h3>Your calendar follows your inbox</h3>
         <p>Calendar, Keep, Drive and Docs sit in the top bar and open as the account of the inbox you're in. Event reminders arrive ten minutes before.</p>
@@ -130,7 +144,7 @@
       <figure class="shot"><img src="img/04-calendar.jpg" alt="Week view of Google Calendar inside Roost" loading="lazy" width="1600" height="1000"></figure>
     </article>
 
-    <article class="feature flip reveal">
+    <article class="feature reveal">
       <div class="copy">
         <h3>Read in full view</h3>
         <p>Hide the list with <kbd>\</kbd> for a calm, full-width email. Or open emails next to the list, under it, or full screen — your choice.</p>
@@ -138,7 +152,7 @@
       <figure class="shot"><img src="img/05-full-view.jpg" alt="An email shown full width with the list hidden" loading="lazy" width="1600" height="1000"></figure>
     </article>
 
-    <article class="feature reveal">
+    <article class="feature flip reveal">
       <div class="copy">
         <h3>Make it yours</h3>
         <p>List width, compact rows, preview text, the labels column, quiet hours, quiet during calls, per-app notifications, and your own icon for every inbox.</p>
@@ -146,7 +160,7 @@
       <figure class="shot"><img src="img/06-settings-email-view.jpg" alt="Settings showing Email view options" loading="lazy" width="1600" height="1000"></figure>
     </article>
 
-    <article class="feature flip reveal">
+    <article class="feature reveal">
       <div class="copy">
         <h3>Keyboard first</h3>
         <p>Every action has a key, and a slim bar at the bottom shows the ones that matter right now. Press <kbd>⌘</kbd><kbd>/</kbd> for the full list.</p>
@@ -187,7 +201,19 @@
       <h2>Releases</h2>
     </header>
     <article class="release reveal">
-      <div class="release-head"><span class="tag latest">Latest</span><h3>Roost 0.2.3</h3><time datetime="2026-11-27">27 Nov 2026</time></div>
+      <div class="release-head"><span class="tag latest">Latest</span><h3>Roost 0.2.4</h3><time datetime="2026-12-01">1 Dec 2026</time></div>
+      <p>Unsubscribe from newsletters in one click.</p>
+      <ul>
+        <li><b>Unsubscribe button</b> in the open email and on the list row (<kbd>⇧</kbd><kbd>X</kbd>).</li>
+        <li><b>One-click when the sender supports it:</b> nothing opens, no cookies are sent.</li>
+        <li>Else Roost sends the unsubscribe email, or opens the sender's page.</li>
+        <li><b>Archive</b> it right from the message after.</li>
+      </ul>
+      <img class="release-shot" src="img/closeup-unsubscribe-email.png" alt="The Unsubscribe button in an open newsletter" loading="lazy" width="1568" height="364">
+      <a class="release-link" href="https://github.com/sylphdesign/roost/releases/tag/v0.2.4">Release notes →</a>
+    </article>
+    <article class="release reveal">
+      <div class="release-head"><h3>Roost 0.2.3</h3><time datetime="2026-11-27">27 Nov 2026</time></div>
       <p>Safer attachments, an error log, and a build for Intel Macs.</p>
       <ul>
         <li><b>Only files you pick can be attached</b> to an email.</li>
