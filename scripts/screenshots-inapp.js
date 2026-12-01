@@ -184,6 +184,7 @@ module.exports = async ({ win, getState, test, quit }) => {
     await until(() => inView('mailside', `return /Unsubscribed from/.test(document.getElementById('toasts').textContent);`));
     await wait(600);
     await closeup('mailside', 'closeup-unsubscribed', `const t = document.querySelector('#reader .reader-toolbar').getBoundingClientRect(); return { x: t.x, y: t.y, width: t.width, height: t.height };`);
+    await inView('mailside', `document.getElementById('col-list').style.visibility = 'hidden'; return true;`); // a plain background behind the message
     await closeup('mailside', 'closeup-unsubscribed-toast', `const s = document.querySelector('#toasts .toast').getBoundingClientRect(); return { x: s.x - 10, y: s.y - 10, width: s.width + 20, height: s.height + 20 };`);
   } catch (err) {
     console.log('screenshot run failed:', err && err.stack || err);
