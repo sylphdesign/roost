@@ -52,6 +52,20 @@ module.exports = async ({ win, getState, test, quit }) => {
     console.log('saved', name);
   }
 
+  // A close-up of one part of an app view. rectCode returns { x, y, width, height } in CSS pixels.
+  async function closeup(id, name, rectCode) {
+    win.show(); win.focus();
+    await wait(500);
+    const r = await inView(id, rectCode);
+    const v = gm(id);
+    v.invalidate();
+    await wait(300);
+    const rect = { x: Math.max(0, Math.round(r.x)), y: Math.max(0, Math.round(r.y)), width: Math.round(r.width), height: Math.round(r.height) };
+    const img = await v.capturePage(rect);
+    fs.writeFileSync(path.join(dir, `${name}.png`), img.toPNG());
+    console.log('saved', name, rect);
+  }
+
   try {
     win.setContentSize(1440, 900);
     await wait(2500);
@@ -145,6 +159,32 @@ module.exports = async ({ win, getState, test, quit }) => {
     await until(() => inView('mailpers', `return !!document.querySelector('.inbox-done .done-event');`), 10000);
     await inView('mailpers', `document.querySelectorAll('#toasts .toast').forEach((t) => t.remove()); return true;`);
     await shot('12-inbox-done');
+
+    // Close-ups of Unsubscribe (for the release notes). Not in the tour: names do not start with a number.
+    await pick('mailside');
+    await until(() => inView('mailside', `return document.querySelectorAll('#thread-list .row').length > 5;`), 15000);
+    await wait(800);
+    // In the list: the buttons that show when the pointer is over the newsletter row.
+    await inView('mailside', `const s = document.createElement('style'); s.id = 'shot-hover';
+      s.textContent = '.row.shot-hover .row-actions { display: flex !important; } .row.shot-hover { background: var(--hover); }';
+      document.head.appendChild(s);
+      const r = [...document.querySelectorAll('#thread-list .row')].find((x) => /Weekly Digest/.test(x.textContent)); r.classList.add('shot-hover'); return true;`);
+    await closeup('mailside', 'closeup-unsubscribe-list', `const r = [...document.querySelectorAll('#thread-list .row')].find((x) => /Weekly Digest/.test(x.textContent)).getBoundingClientRect();
+      return { x: r.x, y: r.y - 1, width: r.width, height: r.height + 2 };`);
+    await inView('mailside', `document.getElementById('shot-hover').remove(); document.querySelector('.row.shot-hover').classList.remove('shot-hover'); return true;`);
+    // In the open email: the Unsubscribe button in the toolbar.
+    await inView('mailside', `[...document.querySelectorAll('#thread-list .row-open')].find((b) => /Weekly Digest/.test(b.textContent)).click(); return true;`);
+    await until(() => inView('mailside', `return !!document.querySelector('#reader .reader-toolbar .unsub-btn');`));
+    await wait(1200);
+    await closeup('mailside', 'closeup-unsubscribe-email', `const t = document.querySelector('#reader .reader-toolbar').getBoundingClientRect(), m = document.querySelector('#reader article.msg');
+      const f = m.querySelector('iframe, .msg-body'); const end = f ? f.getBoundingClientRect().y - 10 : m.getBoundingClientRect().y + 80;
+      return { x: t.x, y: t.y, width: t.width, height: end - t.y };`);
+    // After the click: "Unsubscribed" in the toolbar, and the message with Archive.
+    await inView('mailside', `document.querySelector('#reader .reader-toolbar .unsub-btn').click(); return true;`);
+    await until(() => inView('mailside', `return /Unsubscribed from/.test(document.getElementById('toasts').textContent);`));
+    await wait(600);
+    await closeup('mailside', 'closeup-unsubscribed', `const t = document.querySelector('#reader .reader-toolbar').getBoundingClientRect(); return { x: t.x, y: t.y, width: t.width, height: t.height };`);
+    await closeup('mailside', 'closeup-unsubscribed-toast', `const s = document.querySelector('#toasts .toast').getBoundingClientRect(); return { x: s.x - 10, y: s.y - 10, width: s.width + 20, height: s.height + 20 };`);
   } catch (err) {
     console.log('screenshot run failed:', err && err.stack || err);
   }

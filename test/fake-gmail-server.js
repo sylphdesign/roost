@@ -661,6 +661,13 @@ async function startFakeGmail({ port = 0, email = 'test.user@example.com' } = {}
     }
 
     // Test hooks
+    // One-click unsubscribe (RFC 8058) from the newsletter's List-Unsubscribe header.
+    if (req.method === 'POST' && p === '/__test/unsubscribe') {
+      state.unsubscribes.push({ list: u.searchParams.get('list'), body: raw.toString(), type: req.headers['content-type'] || '', cookie: req.headers.cookie || '' });
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      return res.end('unsubscribed');
+    }
+    if (req.method === 'GET' && p === '/__test/unsubscribes') return json(res, 200, { unsubscribes: state.unsubscribes });
     if (req.method === 'POST' && p === '/__test/deliver') {
       const b = parseJson(raw);
       if (!b || !b.from) return gerr(res, 400, 'from required', 'INVALID_ARGUMENT');
@@ -848,6 +855,14 @@ async function startFakeGmail({ port = 0, email = 'test.user@example.com' } = {}
     server.listen(port, '127.0.0.1', resolve);
   });
   const url = `http://127.0.0.1:${server.address().port}`;
+  // The newsletter can be unsubscribed in one click; the address points at this server.
+  state.unsubscribes = [];
+  const news = state.messages.msg_newsletter;
+  if (news) {
+    news.headers.splice(2, 0,
+      { name: 'List-Unsubscribe', value: `<mailto:unsubscribe@news.example.com?subject=unsubscribe>, <${url}/__test/unsubscribe?list=digest>` },
+      { name: 'List-Unsubscribe-Post', value: 'List-Unsubscribe=One-Click' });
+  }
   const close = () =>
     new Promise((resolve) => {
       server.close(() => resolve());
