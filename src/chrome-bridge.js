@@ -165,8 +165,13 @@ for (let i = 0; i < list.count; i++) {
 found ? 'some' : 'none';`;
 
 class ChromeAccount extends EventEmitter {
-  constructor({ id, url, profileDir, chromePath, titleHint }) {
+  constructor({ id, url, profileDir, chromePath, titleHint, shared = false }) {
     super();
+    // shared: other Google apps of the same account use this profile too (one sign-in for all).
+    // Then a running Chrome does not mean this app's window is open.
+    this.shared = !!shared;
+    this.openedPid = null; // the Chrome (pid) in which this app's window was opened
+    this.lastShow = 0;
     this.id = id;
     this.url = url;
     this.profileDir = profileDir;
@@ -192,6 +197,7 @@ class ChromeAccount extends EventEmitter {
 
   // Open the window. If this profile's Chrome already runs, Chrome opens a new window in it.
   open() {
+    this.openedPid = 'pending';
     fs.mkdirSync(this.profileDir, { recursive: true });
     const child = spawn(this.chromePath, this.args(), { stdio: 'ignore', detached: true });
     child.on('error', (err) => this.emit('error', err));
@@ -207,7 +213,8 @@ class ChromeAccount extends EventEmitter {
 
   async poll() {
     const pid = await this.findPid();
-    if (!pid) { this.setTitle(''); this.emit('state', 'closed'); return; }
+    if (!pid) { this.openedPid = null; this.setTitle(''); this.emit('state', 'closed'); return; }
+    if (this.openedPid === 'pending') this.openedPid = pid;
     this.emit('state', 'running');
     let title = null;
     try { title = readSessionTitle(this.profileDir, this.titleHint); } catch { /* file busy */ }
@@ -224,18 +231,33 @@ class ChromeAccount extends EventEmitter {
   async show() {
     const pid = await this.findPid();
     if (!pid) { this.open(); return 'opened'; }
-    if (process.platform === 'darwin') {
-      const out = await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', JXA_ACTIVATE(pid)]);
-      if (out && out.trim() === 'ok') {
-        // If the user closed the account's window, Chrome is still running with no window: open one.
-        const visible = await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', JXA_HAS_WINDOW(pid)]);
-        if (visible && visible.trim() === 'none') this.open();
-        this.watch();
-        return 'focused';
-      }
+    if (this.shared) {
+      // Chrome runs for this account, maybe only for another app. Open this app's window when it was not
+      // opened in this Chrome yet, or when the user asks again quickly (the last show did not bring it).
+      const again = Date.now() - this.lastShow < 15000;
+      this.lastShow = Date.now();
+      if (this.openedPid !== pid || again) { this.open(); this.openedPid = pid; return 'opened'; }
+    }
+    if (await this.activate(pid)) {
+      // If the user closed the account's window, Chrome is still running with no window: open one.
+      if (!(await this.hasWindow(pid))) this.open();
+      this.watch();
+      return 'focused';
     }
     this.open(); // other systems: Chrome brings the existing app window forward or opens one
     return 'opened';
+  }
+
+  // Bring that Chrome's windows forward (macOS). False when it cannot.
+  async activate(pid) {
+    if (process.platform !== 'darwin') return false;
+    const out = await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', JXA_ACTIVATE(pid)]);
+    return !!out && out.trim() === 'ok';
+  }
+
+  async hasWindow(pid) {
+    const visible = await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', JXA_HAS_WINDOW(pid)]);
+    return !(visible && visible.trim() === 'none');
   }
 
   async stop() {

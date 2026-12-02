@@ -16,6 +16,7 @@ const IS_PACKAGED = (() => { try { return !!process.versions.electron && require
 const testEnv = (name) => (IS_PACKAGED ? undefined : process.env[name]);
 
 const SCOPE = 'https://www.googleapis.com/auth/gmail.modify';
+const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar';
 const ENDPOINTS = {
   auth: testEnv('ROOST_GOOGLE_AUTH_URL') || 'https://accounts.google.com/o/oauth2/v2/auth',
   token: testEnv('ROOST_GOOGLE_TOKEN_URL') || 'https://oauth2.googleapis.com/token',
@@ -328,6 +329,12 @@ class GmailStore {
 
   removeAccount(serviceId) { delete this.data.accounts[serviceId]; this.save(); }
 
+  // Is this refresh token also used by another entry? (One Google sign-in can serve Gmail and Calendar.)
+  tokenShared(serviceId, refreshToken) {
+    if (!refreshToken) return false;
+    return Object.keys(this.data.accounts).some((id) => id !== serviceId && this.dec(this.data.accounts[id].refresh) === refreshToken);
+  }
+
   accountIds() { return Object.keys(this.data.accounts); }
 }
 
@@ -394,15 +401,21 @@ display:grid;place-items:center;height:90vh;background:#15151c;color:#ececf1"><d
       server.on('error', (e) => { cleanup(); reject(e); });
       server.listen(0, '127.0.0.1', () => {
         redirect = `http://127.0.0.1:${server.address().port}/`;
+        // Other Google apps in Roost (Calendar) can ask to join this sign-in, so one sign-in serves them all.
+        const extra = (this.deps.extraScopes && this.deps.extraScopes(this)) || [];
+        const scope = [...new Set([this.scope, ...extra])].join(' ');
         const q = new URLSearchParams({
-          client_id: client.id, redirect_uri: redirect, response_type: 'code', scope: this.scope,
+          client_id: client.id, redirect_uri: redirect, response_type: 'code', scope,
           code_challenge: challenge, code_challenge_method: 'S256', state: stateParam,
-          access_type: 'offline', prompt: 'consent select_account',
+          access_type: 'offline', prompt: 'consent select_account', include_granted_scopes: 'true',
         });
         const acc = this.account();
         const hint = (acc && acc.email) || this.expectEmail;
         if (hint) q.set('login_hint', hint);
-        this.deps.openExternal(`${ENDPOINTS.auth}?${q}`);
+        // The sign-in page opens where the Google web apps live, when Roost can (see main.js).
+        const url = `${ENDPOINTS.auth}?${q}`;
+        if (this.deps.openSignIn) this.deps.openSignIn(url, { serviceId: this.serviceId, email: hint || '' });
+        else this.deps.openExternal(url);
       });
     });
 
@@ -428,10 +441,19 @@ display:grid;place-items:center;height:90vh;background:#15151c;color:#ececf1"><d
     this.store.setAccount(this.serviceId, { email, refreshToken: tokens.refresh_token });
     this.emit('auth', this.status());
     this.startPolling();
+    // Which Google apps this one sign-in covers (Google lets the user untick some).
+    this.emit('signed-in', { email, refreshToken: tokens.refresh_token, scopes: String(tokens.scope || '').split(/\s+/).filter(Boolean) });
     return { email };
   }
 
   cancelSignIn() { if (this.signInAbort) this.signInAbort(); }
+
+  // Another app's sign-in for the same Google account now covers this app too (store already updated).
+  adoptSignIn() {
+    this.access = null;
+    this.emit('auth', this.status());
+    this.startPolling();
+  }
 
   // fetch with a time limit: a hanging connection must not block every later call.
   async fetchWithTimeout(url, opts) {
@@ -510,7 +532,8 @@ display:grid;place-items:center;height:90vh;background:#15151c;color:#ececf1"><d
   async signOut({ revoke = true } = {}) {
     const acc = this.account();
     this.stopPolling();
-    if (revoke && acc && acc.refreshToken) {
+    // A sign-in shared with another app (Gmail + Calendar) is not revoked: that would sign the other app out too.
+    if (revoke && acc && acc.refreshToken && !this.store.tokenShared(this.serviceId, acc.refreshToken)) {
       await this.fetchWithTimeout(`${ENDPOINTS.revoke}?token=${encodeURIComponent(acc.refreshToken)}`, { method: 'POST' }).catch(() => {});
     }
     this.access = null;
@@ -1030,7 +1053,7 @@ const CONTRACT = ['getStatus', 'saveClientConfig', 'signIn', 'signOut', 'listLab
   'modifyThread', 'trashThread', 'untrashThread', 'send', 'listContacts', 'pickAttachments', 'downloadAttachment', 'openExternal', 'unsubscribe'];
 
 module.exports = {
-  GoogleAccount, GmailAccount, GmailStore, ApiError, CONTRACT, ENDPOINTS, mapLimit, quotaCost, isRateLimited,
+  GoogleAccount, GmailAccount, GmailStore, ApiError, CONTRACT, ENDPOINTS, SCOPE, CALENDAR_SCOPE, mapLimit, quotaCost, isRateLimited,
   // helpers for tests
   decodeWords, parseAddress, splitAddresses, parsePayload, buildRawMessage, b64url, fromB64url, summarizeThread, decodeHtmlEntities,
   parseListUnsubscribe, parseMailto, findUnsubscribeLink, safeUnsubscribeUrl, unsubscribeWay,
