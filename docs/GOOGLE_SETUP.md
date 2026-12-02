@@ -98,6 +98,7 @@ Roost asks for these permissions:
 
 - **One sign-in per Google account.** When you sign in to Gmail in Roost, Google asks for Gmail and Calendar together, and the sign-in page opens in that account's private Chrome window. That one sign-in covers Gmail, Calendar, Keep, Drive and Docs.
 - The top bar follows the **active Gmail tab**. Calendar, Keep, Drive and Docs use the account of the last Gmail tab you picked.
+- Keep, Drive and Docs can also run **inside Roost** (right-click the icon). Then they share one Google session, like tabs in one browser: sign in to an account once in any of them and the others follow. If Google refuses the sign-in inside Roost, use their own window instead.
 - Accounts you signed in to before 0.2.7: if Calendar still asks, sign in once in Calendar (or sign in to that Gmail again). If Keep, Drive or Docs ask, sign in once in any one of them; the other two follow. Calendar refuses a sign-in with a different account than the one it follows.
 - Signing out of Calendar does not sign Gmail out (and the other way round).
 

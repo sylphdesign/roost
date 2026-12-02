@@ -449,7 +449,9 @@ function setupSession(ses, svcId) {
   ses.setUserAgent(CHROME_UA);
   // One session per service: a permission is granted only to that service's own site (or a sign-in host).
   const originOk = (wc, ...urls) => {
-    const svcUrl = svcById(svcId)?.url;
+    // A shared session (Google web apps) serves several apps: check against the app of the page that asks.
+    const ownId = (wc && !wc.isDestroyed?.() && byWc.get(wc.id)) || svcId;
+    const svcUrl = svcById(ownId)?.url;
     let url = urls.find((u) => u && u !== 'null');
     // No URL, or only a bare file origin ("file:///"): use the page's full URL.
     if (!url || /^file:\/*$/i.test(url)) { try { url = wc && !wc.isDestroyed() ? wc.getURL() : ''; } catch { url = ''; } }
@@ -556,7 +558,7 @@ function attachWindowRules(wc, svc) {
 // ---------- service views ----------
 
 function createView(svc) {
-  const partition = `persist:svc-${svc.id}`;
+  const partition = partitionOf(svc);
   setupSession(session.fromPartition(partition), svc.id);
   const view = new WebContentsView({
     webPreferences: {
@@ -631,7 +633,10 @@ function createView(svc) {
     wc.loadURL(windowPanelPage(svc, entry)).catch(() => {});
     startAccount(svc, { open: !devEnv('ROOST_NO_WINDOWS') });
   } else {
-    wc.loadURL(svc.url).catch(() => { /* failed loads show our offline page */ });
+    // Google web apps inside Roost open as the account of the Gmail tab in use.
+    const url = sharesGoogleWeb(svc) ? withAuthUser(svc.url, linkedEmail()) : svc.url;
+    if (sharesGoogleWeb(svc)) entry.linkedEmail = linkedEmail();
+    wc.loadURL(url).catch(() => { /* failed loads show our offline page */ });
   }
   return entry;
 }
@@ -732,6 +737,30 @@ const profileNameOf = (key) => {
 };
 const isSharedProfile = (dir) => path.basename(dir).startsWith('google-');
 
+// Google web apps that run inside Roost (Keep, Drive, Docs; Calendar when not on the API) share one session,
+// like tabs in one browser: one Google sign-in there covers all of them, and ?authuser= picks the account.
+const GOOGLE_WEB_PARTITION = 'persist:google-web';
+const sharesGoogleWeb = (svc) => linksToMail(svc) && svc.mode !== 'window' && svc.mode !== 'api';
+const partitionOf = (svc) => (sharesGoogleWeb(svc) ? GOOGLE_WEB_PARTITION : `persist:svc-${svc.id}`);
+
+// Before the shared session is first used: start it from the app session that was signed in most recently,
+// so the user stays signed in. The old per-app sessions stay on disk, unused (a backup).
+function adoptGoogleWebSession() {
+  const root = path.join(app.getPath('userData'), 'Partitions');
+  const to = path.join(root, GOOGLE_WEB_PARTITION.replace(/^persist:/, ''));
+  if (fs.existsSync(to)) return;
+  let best = null;
+  for (const svc of config.services.filter(sharesGoogleWeb)) {
+    const from = path.join(root, `svc-${svc.id}`);
+    try {
+      const { mtimeMs } = fs.statSync(path.join(from, 'Cookies'));
+      if (!best || mtimeMs > best.mtimeMs) best = { from, mtimeMs };
+    } catch { /* no saved sign-in */ }
+  }
+  if (!best) return;
+  try { fs.cpSync(best.from, to, { recursive: true }); } catch { try { fs.rmSync(to, { recursive: true, force: true }); } catch { /* start empty */ } }
+}
+
 function withAuthUser(url, email) {
   if (!email) return url;
   try { const u = new URL(url); u.searchParams.set('authuser', email); return u.toString(); } catch { return url; }
@@ -810,6 +839,11 @@ function mailChanged() {
     if (svc.mode === 'api' && API_APPS[svc.type]) {
       const acc = startGmail(svc);
       sendToGmailView(keyOf(svc), { type: 'auth', ...acc.status() });
+    } else if (sharesGoogleWeb(svc)) {
+      if (entry.linkedEmail !== email) {
+        entry.linkedEmail = email;
+        entry.view.webContents.loadURL(withAuthUser(svc.url, email)).catch(() => {});
+      }
     } else if (svc.mode === 'window' && chromePath) {
       const acc = accounts.get(keyOf(svc));
       entry.fromTitle = parseUnread(acc?.lastTitle || '');
@@ -1397,6 +1431,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
 
+  adoptGoogleWebSession();
   for (const svc of config.services) createView(svc);
   if (!svcById(config.activeId)) config.activeId = config.services[0]?.id || null;
   showActive();

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.8 — 2026-12-02
+
+### Fixed
+- **Keep, Drive and Docs inside Roost now follow your inbox.** When they run inside Roost (not in their own window), they open as the account of the Gmail tab you use, and switch when you pick another inbox.
+- **One sign-in covers all of them.** Keep, Drive and Docs inside Roost now share one Google session, like tabs in one browser. Sign in to an account once in any of them, and the others are signed in too.
+  - Your current sign-in carries over: Roost starts the shared session from the one you used most recently. The old sessions stay on your Mac, unused.
+
 ## 0.2.7 — 2026-12-02
 
 ### Changed
