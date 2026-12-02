@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.6 — 2026-12-02
+
+### Changed
+- **Deleting an email no longer opens the next one.** When you delete, archive or mark as spam the email you are reading, Roost closes it and only highlights the next row. Click it (or press Enter) when you want to read it.
+
+### Added
+- **A calm pattern in the empty preview.** When no email is open, the preview panel shows a faint mail pattern instead of plain black.
+
 ## 0.2.5 — 2026-12-02
 
 ### Changed

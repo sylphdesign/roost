@@ -1649,9 +1649,9 @@
     return done;
   }
 
-  // Take rows out of the list. If the open email goes, open the next one (or close the reader).
+  // Take rows out of the list. If the open email goes, close the reader (the next email does not open by itself).
   function dropRows(ids) {
-    if (ids.length === 1 && ids[0] === state.openId) { state.checked.delete(ids[0]); removeAndAdvance(ids[0]); return; }
+    if (ids.length === 1 && ids[0] === state.openId) { state.checked.delete(ids[0]); removeAndClose(ids[0]); return; }
     const gone = new Set(ids);
     const openGone = state.openId && gone.has(state.openId);
     state.threads = state.threads.filter((t) => !gone.has(t.id));
@@ -1735,16 +1735,19 @@
     refreshLabels();
   }
 
-  function removeAndAdvance(id) {
+  function removeAndClose(id) {
     const i = indexOfThread(id);
     if (i >= 0) state.threads.splice(i, 1);
     const rowEl = $('thread-list').querySelector('.row[data-id="' + cssEscape(id) + '"]');
     const next = i >= 0 ? state.threads[i] : null;
     const finish = () => {
       renderList();
+      // Do not open the next email by itself: the user may not want to read it yet.
+      // Close the reader and only put the keyboard cursor on the next row (Enter opens it).
       if (state.openId === id || state.openId == null) {
-        if (next && !onePane()) openThread(next.id);
-        else { state.cursor = next ? i : -1; closeReader(); renderList(); }
+        state.cursor = next ? i : Math.min(i, state.threads.length - 1);
+        closeReader();
+        renderList();
       }
     };
     if (rowEl) {
@@ -1764,7 +1767,7 @@
     const row = state.threads.find((x) => x.id === id);
     if (row && Array.isArray(row.labelIds)) row.labelIds = row.labelIds.filter((l) => l !== 'INBOX');
     const counted = noteCleared(1);
-    if (state.labelId === 'INBOX' && !state.q) removeAndAdvance(id);
+    if (state.labelId === 'INBOX' && !state.q) removeAndClose(id);
     else rerenderToolbar();
     toast('Archived', {
       action: 'Undo',
@@ -1793,7 +1796,7 @@
     if (!r.ok) return toast(errText(r), { error: true });
     const counted = noteCleared(1);
     if (state.labelId === 'TRASH' && !state.q) rerenderToolbar();
-    else removeAndAdvance(id);
+    else removeAndClose(id);
     toast('Moved to Trash', { action: 'Undo', onAction: () => undoTrash([id], lost, counted) });
     refreshLabels();
   }
@@ -1808,7 +1811,7 @@
     const row = state.threads.find((x) => x.id === t.id);
     if (row) row.labelIds = (row.labelIds || []).filter((l) => !remove.includes(l)).concat('INBOX');
     toast('Moved to Inbox');
-    if (state.labelId === 'SPAM' && !state.q) removeAndAdvance(t.id);
+    if (state.labelId === 'SPAM' && !state.q) removeAndClose(t.id);
     else rerenderToolbar();
     refreshLabels();
   }
