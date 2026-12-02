@@ -22,10 +22,17 @@ const electron = require(path.join(root, 'node_modules', 'electron'));
       svc('gmailb01', 'gmail', 'mail', 'api', 'https://mail.google.com/mail/'),
       svc('cal00001', 'calendar', 'top', 'api', 'https://calendar.google.com/'),
       svc('keep0001', 'keep', 'top', 'window', 'https://keep.google.com/'),
+      // Inside Roost (no mode): they share one Google web session and follow the Gmail tab.
+      svc('drive001', 'drive', 'top', null, `${fake.url}/drive/`),
+      svc('docs0001', 'docs', 'top', null, `${fake.url}/docs/`),
     ],
   }));
   // Gmail B is "b@example.com" (its key is not valid at the fake Google; only its address matters here).
   // The Calendar has an old single key: Roost must move it to "cal00001|test.user@example.com".
+  // Drive already has a saved sign-in (its own session): the shared session must start from it.
+  fs.mkdirSync(path.join(ud, 'Partitions', 'svc-drive001'), { recursive: true });
+  fs.writeFileSync(path.join(ud, 'Partitions', 'svc-drive001', 'Cookies'), 'old drive sign-in');
+  fs.writeFileSync(path.join(ud, 'Partitions', 'svc-drive001', 'roost-test-marker'), 'old drive sign-in');
   fs.writeFileSync(path.join(ud, 'gmail-accounts.json'), JSON.stringify({
     client: { id: '123-abc.apps.googleusercontent.com', secret: 'plain:GOCSPX-test' },
     accounts: {

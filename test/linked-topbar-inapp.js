@@ -26,8 +26,19 @@ module.exports = async ({ win, getState, test, quit }) => {
     const c1 = await call('cal00001', 'gcal', 'signIn');
     step('Calendar signs in as Gmail A', c1.ok && c1.email === 'test.user@example.com', c1);
 
+    // Google apps inside Roost: one shared session, opened as the account of the Gmail tab in use.
+    const ud = process.env.ROOST_USER_DATA;
+    step('shared Google session started from the old Drive sign-in', fs.existsSync(path.join(ud, 'Partitions', 'google-web', 'roost-test-marker'))
+      && fs.existsSync(path.join(ud, 'Partitions', 'svc-drive001', 'roost-test-marker')), fs.readdirSync(path.join(ud, 'Partitions')));
+    step('Drive and Docs share one session', test.viewWc('drive001').session === test.viewWc('docs0001').session
+      && test.viewWc('drive001').session !== test.viewWc('gmaila01').session);
+    const authOf = (id) => new URL(test.viewWc(id).getURL()).searchParams.get('authuser');
+    step('Drive and Docs open as Gmail A', await until(() => authOf('drive001') === 'test.user@example.com' && authOf('docs0001') === 'test.user@example.com'),
+      [test.viewWc('drive001').getURL(), test.viewWc('docs0001').getURL()]);
     await pick('gmailb01');
     step('top bar follows Gmail B', getState().topEmail === 'b@example.com', getState().topEmail);
+    step('Drive and Docs follow Gmail B', await until(() => authOf('drive001') === 'b@example.com' && authOf('docs0001') === 'b@example.com'),
+      [test.viewWc('drive001').getURL(), test.viewWc('docs0001').getURL()]);
     const s2 = await call('cal00001', 'gcal', 'getStatus');
     step('Calendar wants Gmail B now', s2.ok && !s2.signedIn && s2.expectEmail === 'b@example.com', s2);
     step('Calendar screen asks to sign in as Gmail B', await until(() => test.viewWc('cal00001').executeJavaScript(
