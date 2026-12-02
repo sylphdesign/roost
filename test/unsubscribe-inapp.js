@@ -28,8 +28,20 @@ module.exports = async ({ quit }) => {
     await js(`document.getElementById('signin-btn').click(); return true;`);
     step('signed in, list shows', await until(`${helpers} return vis('screen-mail') && document.querySelectorAll('#thread-list .row').length > 5;`, 15000));
 
-    step('newsletter row has an Unsubscribe button', await until(`${helpers} const r = rowOf(/Weekly Digest/); return !!(r && r.querySelector('.row-actions .unsub-btn'));`),
-      await js(`${helpers} const r = rowOf(/Weekly Digest/); return r ? r.querySelector('.row-actions').innerHTML : 'no row';`));
+    step('newsletter row has an Unsubscribe button', await until(`${helpers} const r = rowOf(/Weekly Digest/); return !!(r && r.querySelector('.row-unsub'));`),
+      await js(`${helpers} const r = rowOf(/Weekly Digest/); return r ? r.innerHTML : 'no row';`));
+    step('Unsubscribe sits next to the sender name, far left of Delete', await js(`${helpers}
+      const r = rowOf(/Weekly Digest/); r.querySelector('.row-unsub').focus({ focusVisible: true });
+      const u = r.querySelector('.row-unsub').getBoundingClientRect(), f = r.querySelector('.row-from').getBoundingClientRect();
+      r.querySelector('.row-actions').style.display = 'flex';
+      const d = r.querySelector('.row-actions [aria-label="Delete"]').getBoundingClientRect();
+      r.querySelector('.row-actions').style.display = '';
+      return u.width > 0 && u.left >= f.right && u.left - f.right < 20 && d.left - u.right > 40 && !r.querySelector('.row-actions .unsub-btn');`),
+      await js(`${helpers} const r = rowOf(/Weekly Digest/); return JSON.stringify({ u: r.querySelector('.row-unsub').getBoundingClientRect(), f: r.querySelector('.row-from').getBoundingClientRect() });`));
+    // Screenshot with the hover look (the window has no real mouse over it).
+    await js(`const st = document.createElement('style'); st.id = 'force-hover'; st.textContent = '.row.has-unsub .row-from { margin-right: 92px } .row-unsub { opacity: 1 }'; document.head.append(st); const r = [...document.querySelectorAll('#thread-list .row')].find((x) => /Weekly Digest/.test(x.textContent)); r.querySelector('.row-actions').style.display = 'flex'; return true;`);
+    await shot('row');
+    await js(`document.getElementById('force-hover').remove(); document.querySelectorAll('.row-actions').forEach((a) => (a.style.display = '')); return true;`);
     step('a personal email has no Unsubscribe button', await js(`${helpers} const r = rowOf(/Project kickoff/); return !!r && !r.querySelector('.unsub-btn');`));
 
     await js(`${helpers} rowOf(/Weekly Digest/).querySelector('.row-open').click(); return true;`);

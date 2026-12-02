@@ -98,6 +98,9 @@ module.exports = async ({ win, getState, quit }) => {
     await js(`document.getElementById('search-input').focus(); document.getElementById('search-input').value = 'invoice'; document.getElementById('search-form').requestSubmit(); return true;`);
     step('Search shows matching mail', await until(`const r=[...document.querySelectorAll('#thread-list .row')]; return r.length >= 1 && r.every((x) => /invoice/i.test(x.textContent));`));
 
+    // Open a result (archiving no longer opens the next email by itself).
+    await js(`document.querySelector('#thread-list .row .row-open').click(); return true;`);
+    await until(`return !!document.querySelector('#reader article.msg');`);
     win.setSize(820, 700);
     await wait(1200);
     await shot('narrow');

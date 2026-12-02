@@ -35,8 +35,8 @@ To make them again: `npm run screenshots` (needs ffmpeg for the tour).
 
 - **One window.** A left sidebar holds your email inboxes (top) and your messenger apps (bottom). A top bar holds Google Calendar, Keep, Drive and Docs.
 - **Easy start.** Pick your apps from tiles on the welcome screen. Connecting Gmail is a 4-step guide: drop the Google key file and Roost fills in the rest.
-- **Gmail inside Roost.** Uses Google's official Gmail API. Inbox tabs (Primary, Promotions, Social, Updates, Forums), search, read, reply, reply all, forward, compose, archive, delete (with Undo), star. Tick boxes to act on many emails at once.
-- **Unsubscribe in one click.** Newsletters get an Unsubscribe button in the open email and on the list row (⇧X). Roost uses the sender's own one-click unsubscribe when it can, else sends the unsubscribe email, else opens the sender's page.
+- **Gmail inside Roost.** Uses Google's official Gmail API. Inbox tabs (Primary, Promotions, Social, Updates, Forums) that open at once, search, read, reply, reply all, forward, compose, archive, delete (with Undo; the next email does not open by itself), star. Tick boxes to act on many emails at once.
+- **Unsubscribe in one click.** Newsletters get an Unsubscribe button in the open email and next to the sender's name on the list row, far from Delete (⇧X). Roost uses the sender's own one-click unsubscribe when it can, else sends the unsubscribe email, else opens the sender's page.
 - **Calm badges.** Red numbers count mail in your Primary tab and chats from people. Other unread mail shows a gray number.
 - **A Gmail-style composer.** Rich text with the same formatting bar as Gmail: font, size, bold, italic, underline, text and background color, align, lists, indent, quote, strikethrough, remove formatting and links. Emails are sent as HTML plus a plain text copy. Recipient autofill suggests people from your own Sent and Inbox mail (no extra Google permission).
 - **Google Calendar inside Roost.** Uses Google's Calendar API.

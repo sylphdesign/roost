@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.6 — 2026-12-02
+
+### Changed
+- **Deleting an email no longer opens the next one.** When you delete, archive or mark as spam the email you are reading, Roost closes it and only highlights the next row. Click it (or press Enter) when you want to read it.
+
+### Added
+- **A calm pattern in the empty preview.** When no email is open, the preview panel shows a faint mail pattern instead of plain black.
+
+## 0.2.5 — 2026-12-02
+
+### Changed
+- **Unsubscribe moved away from Delete.** On a list row, **Unsubscribe** is now a small button right after the sender's name. Archive and Delete stay on the right, so a fast delete never hits Unsubscribe by mistake. You can also reach it with the Tab key.
+
+### Faster
+- **Inbox tabs open at once.** Roost keeps each list in memory: going back to a tab shows its mail right away, then updates it quietly.
+- **Tabs load in the background.** After the inbox opens, Roost loads Promotions, Social, Updates and Forums one by one, so the first click on a tab is fast too.
+- **Lists load faster.** Roost asks Google for 8 emails at a time instead of 4.
+
 ## 0.2.4 — 2026-12-01
 
 ### Added

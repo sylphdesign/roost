@@ -657,7 +657,7 @@ class GmailAccount extends GoogleAccount {
     // we have, so a refresh after new mail costs a few calls instead of one per thread.
     if (!this.summaryCache) this.summaryCache = new Map();
     const cache = this.summaryCache;
-    const threads = await mapLimit(list.threads || [], 4, async (t) => {
+    const threads = await mapLimit(list.threads || [], 8, async (t) => {
       const hit = t.historyId && cache.get(t.id);
       if (hit && hit.historyId === t.historyId) return hit.summary;
       const full = await this.api('GET', `/gmail/v1/users/me/threads/${t.id}`, {
