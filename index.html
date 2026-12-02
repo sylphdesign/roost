@@ -92,7 +92,7 @@
       <div class="copy">
         <h3>Gmail, the way you like it</h3>
         <p>Inbox tabs — Primary, Promotions, Social, Updates, Forums — just like Gmail, and they open at once. Read, reply, archive, star. Images load by default; scripts stay blocked.</p>
-        <ul><li>Uses Google's official Gmail API</li><li>Many accounts, each separate</li><li>Red badges only for mail from people</li><li>Optional AI help with your own Claude key</li></ul>
+        <ul><li>Delete or archive, and the next email waits until you open it</li><li>Uses Google's official Gmail API</li><li>Many accounts, each separate</li><li>Red badges only for mail from people</li><li>Optional AI help with your own Claude key</li></ul>
       </div>
       <figure class="shot"><img src="img/01-inbox.jpg" alt="Inbox with tabs and an open email" loading="lazy" width="1600" height="1000"></figure>
     </article>
@@ -201,7 +201,18 @@
       <h2>Releases</h2>
     </header>
     <article class="release reveal">
-      <div class="release-head"><span class="tag latest">Latest</span><h3>Roost 0.2.5</h3><time datetime="2026-12-02">2 Dec 2026</time></div>
+      <div class="release-head"><span class="tag latest">Latest</span><h3>Roost 0.2.6</h3><time datetime="2026-12-02">2 Dec 2026</time></div>
+      <p>You choose what to read next, and a calmer empty preview.</p>
+      <ul>
+        <li><b>Deleting an email no longer opens the next one.</b> Roost only highlights the next row; click it (or press Enter) when you want it.</li>
+        <li>Same for Archive and Spam on the email you are reading.</li>
+        <li><b>A faint mail pattern</b> fills the preview panel when no email is open.</li>
+      </ul>
+      <img class="release-shot" src="img/closeup-empty-preview.png" alt="The empty preview panel with a faint mail pattern" loading="lazy" width="1240" height="900">
+      <a class="release-link" href="https://github.com/sylphdesign/roost/releases/tag/v0.2.6">Release notes →</a>
+    </article>
+    <article class="release reveal">
+      <div class="release-head"><h3>Roost 0.2.5</h3><time datetime="2026-12-02">2 Dec 2026</time></div>
       <p>Unsubscribe moves away from Delete, and inbox tabs open at once.</p>
       <ul>
         <li><b>Unsubscribe sits next to the sender's name</b> on a list row. Archive and Delete stay on the right, so a fast delete never hits it.</li>
