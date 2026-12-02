@@ -82,6 +82,8 @@
     ai: { configured: null, checking: null }, // configured: null = not checked yet
     aiThreads: new Map(), // "threadId:messageCount" -> { replies, repliesLoading, summary, summaryOpen }
     checked: new Set(),   // thread ids ticked in the list (for delete / archive of many at once)
+    listCache: new Map(), // listArgs key -> { threads, nextPageToken, pagesLoaded, at }: tabs open at once
+    prefetching: false,
     category: (() => { try { return localStorage.getItem('roost.category') || 'primary'; } catch { return 'primary'; } })(),
   };
 
@@ -533,6 +535,7 @@
     state.labelId = 'INBOX';
     state.q = '';
     state.threads = [];
+    state.listCache.clear();
     state.nextPageToken = null;
     state.pagesLoaded = 0;
     state.openId = null;
@@ -799,15 +802,40 @@
     $('list-sub').textContent = state.q ? '“' + state.q + '”' : '';
   }
 
+  const listKey = (args = listArgs()) => JSON.stringify(args);
+
+  // Remember what a list shows, so going back to it (or to a tab) shows it at once.
+  function saveListCache() {
+    if (state.listLoading || state.listError) return;
+    state.listCache.set(listKey(), {
+      threads: state.threads.slice(), nextPageToken: state.nextPageToken, pagesLoaded: state.pagesLoaded, at: Date.now(),
+    });
+  }
+
   async function loadList() {
     const req = ++state.listReq;
-    state.listLoading = true;
+    const cached = state.listCache.get(listKey());
     state.listError = null;
+    state.cursor = -1;
+    state.checked.clear();
+    if (cached) {
+      // Show the last known list now, then get the fresh one quietly.
+      state.listLoading = false;
+      state.threads = cached.threads.slice();
+      state.nextPageToken = cached.nextPageToken;
+      state.pagesLoaded = cached.pagesLoaded;
+      state.cursor = indexOfThread(state.openId);
+      renderListHeader();
+      renderList();
+      $('thread-list').scrollTop = 0;
+      await refreshListQuietly();
+      prefetchTabs();
+      return;
+    }
+    state.listLoading = true;
     state.threads = [];
     state.nextPageToken = null;
     state.pagesLoaded = 0;
-    state.cursor = -1;
-    state.checked.clear();
     renderListHeader();
     renderList();
     const r = await call('listThreads', listArgs());
@@ -826,6 +854,30 @@
     renderList();
     $('thread-list').scrollTop = 0;
     reloadIfAsked();
+    prefetchTabs();
+  }
+
+  // In the inbox: load the other tabs in the background, one at a time, so a tab click shows mail at once.
+  async function prefetchTabs() {
+    if (!inTabs() || state.prefetching) return;
+    state.prefetching = true;
+    try {
+      for (const c of CATEGORIES) {
+        if (!inTabs()) break;
+        const args = { labelId: 'INBOX', category: c.id };
+        const key = listKey(args);
+        const have = state.listCache.get(key);
+        if (have && Date.now() - have.at < 60000) continue;
+        const r = await call('listThreads', args);
+        if (!r.ok) break; // busy or signed out: stop, the click will load it
+        if (key === listKey() && !state.listLoading) continue; // the user is on it: its own load keeps it
+        state.listCache.set(key, {
+          threads: Array.isArray(r.threads) ? r.threads.filter(Boolean) : [], nextPageToken: r.nextPageToken || null, pagesLoaded: 1, at: Date.now(),
+        });
+      }
+    } finally {
+      state.prefetching = false;
+    }
   }
 
   // An Undo during a list load: the load may miss the change, so refresh once it is done.
@@ -919,6 +971,7 @@
       list.appendChild(box);
       return;
     }
+    saveListCache();
     if (!state.threads.length) {
       const tabName = inTabs() && (CATEGORIES.find((c) => c.id === state.category) || {}).name;
       if (inTabs() || (state.labelId === 'INBOX' && !state.q)) { list.appendChild(inboxDoneEl(tabName || 'Inbox')); return; }
@@ -945,6 +998,8 @@
     open.type = 'button';
     const line1 = el('span', 'row-line');
     line1.appendChild(el('span', 'row-from', fromOf(t.from)));
+    const canUnsub = t.canUnsubscribe && !isUnsubscribed(t.fromEmail);
+    if (canUnsub) row.classList.add('has-unsub');
     if (Number(t.messageCount) > 1) line1.appendChild(el('span', 'row-count', t.messageCount));
     if (t.hasAttachments) {
       const clip = el('span', 'row-clip');
@@ -979,13 +1034,16 @@
     if (state.labelId !== 'TRASH' || state.q) {
       actions.appendChild(iconButton('trash', 'Delete', (e) => { e.stopPropagation(); trashIds([t.id]); }, { cls: 'danger' }));
     }
-    if (t.canUnsubscribe && !isUnsubscribed(t.fromEmail)) {
-      actions.appendChild(iconButton('unsubscribe', 'Unsubscribe from ' + fromOf(t.from), (e) => {
-        e.stopPropagation();
-        unsubscribeThread(t.id, e.currentTarget);
-      }, { cls: 'unsub-btn' }));
-    }
     row.appendChild(actions);
+    // Unsubscribe sits next to the sender's name, far from Delete, so a fast delete never hits it.
+    if (canUnsub) {
+      const unsub = el('button', 'row-unsub unsub-btn', 'Unsubscribe');
+      unsub.type = 'button';
+      unsub.title = 'Unsubscribe from ' + fromOf(t.from);
+      unsub.setAttribute('aria-label', unsub.title);
+      unsub.addEventListener('click', (e) => { e.stopPropagation(); unsubscribeThread(t.id, e.currentTarget); });
+      row.appendChild(unsub);
+    }
 
     const star = iconButton('star', t.starred ? 'Unstar' : 'Star', (e) => {
       e.stopPropagation();

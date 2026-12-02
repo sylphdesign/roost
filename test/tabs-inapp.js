@@ -36,6 +36,11 @@ module.exports = async ({ quit }) => {
     step('Updates tab', await until(`${H} return tab('updates').classList.contains('on') && subjects().length === 1 && subjects()[0] === 'Holiday schedule';`), await js(`${H} return subjects();`));
     await js(`${H} key('['); key('['); key('['); return true;`);
     step('[ goes back to Primary', await until(`${H} return tab('primary').classList.contains('on') && subjects().includes('Project kickoff');`));
+    await wait(1500); // background pre-load of the other tabs
+    step('a visited tab shows its mail at once (no loading skeleton)', await js(`${H} tab('promotions').click(); return !document.querySelector('#thread-list .skeleton') && subjects()[0] === 'Quick question';`), await js(`${H} return subjects();`));
+    step('Forums (never opened) is pre-loaded too', await js(`${H} tab('forums').click(); return !document.querySelector('#thread-list .skeleton');`));
+    await js(`${H} tab('primary').click(); return true;`);
+    await until(`${H} return tab('primary').classList.contains('on') && subjects().includes('Project kickoff');`);
     await js(`${H} [...document.querySelectorAll('.label-item')].find((b) => /Starred/.test(b.textContent)).click(); return true;`);
     step('tabs hide outside the Inbox', await until(`${H} return !vis('cat-tabs');`));
     await js(`${H} [...document.querySelectorAll('.label-item')].find((b) => /Inbox/.test(b.textContent)).click(); return true;`);

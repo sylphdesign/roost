@@ -248,9 +248,9 @@ h1 { font-size: 22px; font-weight: 650; margin: 0 0 8px; letter-spacing: -0.01em
 .row.selected .row-open { background: var(--accent-soft); }
 .row.cursor:not(.selected) .row-open { box-shadow: inset 2px 0 0 var(--accent); }
 .row-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.row-from { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; color: var(--muted); }
+.row-from { flex: 0 1 auto; min-width: 0; anchor-name: --row-from; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; color: var(--muted); }
 .row-count { color: var(--faint); font-size: 12px; flex: none; }
-.row-date { flex: none; font-size: 12px; color: var(--faint); }
+.row-date { flex: none; margin-left: auto; padding-left: 6px; font-size: 12px; color: var(--faint); }
 .row-clip { color: var(--faint); }
 .row-clip .icon { width: 13px; height: 13px; }
 .row-subject { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
@@ -273,6 +273,17 @@ h1 { font-size: 22px; font-weight: 650; margin: 0 0 8px; letter-spacing: -0.01em
 .row.checked .row-check { accent-color: #3f8cff; }
 .row.selected .row-open { box-shadow: inset 3px 0 0 var(--accent); }
 .row.checked.selected .row-open { background: rgba(63, 140, 255, 0.14); }
+/* Unsubscribe: a small pill right after the sender's name (far from Delete). Shows on hover. */
+.row { anchor-scope: --row-from; }
+.row.has-unsub:hover .row-from, .row.has-unsub:focus-within .row-from { margin-right: 92px; }
+.row-unsub {
+  position: absolute; position-anchor: --row-from; left: calc(anchor(right) + 6px); top: anchor(center); translate: 0 -50%;
+  opacity: 0; pointer-events: none; height: 20px; padding: 0 8px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg, transparent); color: var(--muted); font-size: 11.5px; font-weight: 550; line-height: 18px; white-space: nowrap; cursor: pointer;
+}
+.row:hover .row-unsub, .row-unsub:focus-visible { opacity: 1; pointer-events: auto; }
+.row-unsub:hover { color: var(--text); border-color: var(--muted); }
+.row-unsub.busy { opacity: .55; cursor: progress; }
 /* Quick actions: show on hover in place of the date. */
 .row-actions { position: absolute; right: 6px; top: 4px; display: none; gap: 2px; background: var(--hover); border-radius: 8px; }
 .row:hover .row-actions, .row-actions:focus-within { display: flex; }
