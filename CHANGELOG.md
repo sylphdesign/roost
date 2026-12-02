@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.5 — 2026-12-02
+
+### Changed
+- **Unsubscribe moved away from Delete.** On a list row, **Unsubscribe** is now a small button right after the sender's name. Archive and Delete stay on the right, so a fast delete never hits Unsubscribe by mistake. You can also reach it with the Tab key.
+
+### Faster
+- **Inbox tabs open at once.** Roost keeps each list in memory: going back to a tab shows its mail right away, then updates it quietly.
+- **Tabs load in the background.** After the inbox opens, Roost loads Promotions, Social, Updates and Forums one by one, so the first click on a tab is fast too.
+- **Lists load faster.** Roost asks Google for 8 emails at a time instead of 4.
+
 ## 0.2.4 — 2026-12-01
 
 ### Added
