@@ -91,7 +91,7 @@
     <article class="feature reveal">
       <div class="copy">
         <h3>Gmail, the way you like it</h3>
-        <p>Inbox tabs — Primary, Promotions, Social, Updates, Forums — just like Gmail. Read, reply, archive, star. Images load by default; scripts stay blocked.</p>
+        <p>Inbox tabs — Primary, Promotions, Social, Updates, Forums — just like Gmail, and they open at once. Read, reply, archive, star. Images load by default; scripts stay blocked.</p>
         <ul><li>Uses Google's official Gmail API</li><li>Many accounts, each separate</li><li>Red badges only for mail from people</li><li>Optional AI help with your own Claude key</li></ul>
       </div>
       <figure class="shot"><img src="img/01-inbox.jpg" alt="Inbox with tabs and an open email" loading="lazy" width="1600" height="1000"></figure>
@@ -99,14 +99,14 @@
 
     <article class="feature flip reveal">
       <div class="copy">
-        <p class="kicker">New in 0.2.4</p>
+        <p class="kicker">Updated in 0.2.5</p>
         <h3>Unsubscribe in one click</h3>
-        <p>A newsletter you no longer read gets an <b>Unsubscribe</b> button — in the open email, and on its row in the list. One click, and it is done. Press <kbd>⇧</kbd><kbd>X</kbd> if you like keys.</p>
+        <p>A newsletter you no longer read gets an <b>Unsubscribe</b> button — in the open email, and next to the sender's name in the list, far from Delete. One click, and it is done. Press <kbd>⇧</kbd><kbd>X</kbd> if you like keys.</p>
         <ul><li>Uses the sender's own one-click unsubscribe when it can — nothing opens</li><li>Else sends the unsubscribe email, or opens the sender's page</li><li>Then archive it right from the message</li></ul>
       </div>
       <figure class="shot-stack">
         <div class="shot"><img src="img/closeup-unsubscribe-email.png" alt="The Unsubscribe button in the top bar of an open newsletter" loading="lazy" width="1568" height="364"></div>
-        <div class="shot"><img src="img/closeup-unsubscribe-list.png" alt="Archive, Delete and Unsubscribe buttons on a newsletter row in the list" loading="lazy" width="758" height="164"></div>
+        <div class="shot"><img src="img/closeup-unsubscribe-list.png" alt="Unsubscribe next to the sender's name on a newsletter row; Archive and Delete on the right" loading="lazy" width="758" height="164"></div>
         <div class="shot"><img src="img/closeup-unsubscribed-toast.png" alt="Message: Unsubscribed from News Digest, with an Archive button" loading="lazy" width="720" height="134"></div>
       </figure>
     </article>
@@ -201,7 +201,18 @@
       <h2>Releases</h2>
     </header>
     <article class="release reveal">
-      <div class="release-head"><span class="tag latest">Latest</span><h3>Roost 0.2.4</h3><time datetime="2026-12-01">1 Dec 2026</time></div>
+      <div class="release-head"><span class="tag latest">Latest</span><h3>Roost 0.2.5</h3><time datetime="2026-12-02">2 Dec 2026</time></div>
+      <p>Unsubscribe moves away from Delete, and inbox tabs open at once.</p>
+      <ul>
+        <li><b>Unsubscribe sits next to the sender's name</b> on a list row. Archive and Delete stay on the right, so a fast delete never hits it.</li>
+        <li><b>Tabs open at once.</b> Roost keeps each list and loads the other tabs in the background.</li>
+        <li><b>Lists load faster:</b> 8 emails at a time instead of 4.</li>
+      </ul>
+      <img class="release-shot" src="img/closeup-unsubscribe-list.png" alt="Unsubscribe next to the sender's name on a newsletter row" loading="lazy" width="758" height="164">
+      <a class="release-link" href="https://github.com/sylphdesign/roost/releases/tag/v0.2.5">Release notes →</a>
+    </article>
+    <article class="release reveal">
+      <div class="release-head"><h3>Roost 0.2.4</h3><time datetime="2026-12-01">1 Dec 2026</time></div>
       <p>Unsubscribe from newsletters in one click.</p>
       <ul>
         <li><b>Unsubscribe button</b> in the open email and on the list row (<kbd>⇧</kbd><kbd>X</kbd>).</li>
