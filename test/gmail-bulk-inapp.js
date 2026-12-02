@@ -34,6 +34,20 @@ module.exports = async ({ quit }) => {
     step('Delete on a row removes it without opening it', await until(`${H} return rows().length === ${n0} - 1 && !rows().some((r) => subj(r) === ${JSON.stringify(first)});`)
       && await js(`return !document.querySelector('#reader article.msg');`), await js(`${H} return rows().map(subj);`));
 
+    // Deleting the open email must not open the next one by itself.
+    const second = await js(`${H} return subj(rows()[1]);`);
+    await js(`${H} rows()[0].querySelector('.row-open').click(); return true;`);
+    await until(`return !!document.querySelector('#reader article.msg');`);
+    await js(`${H} rows()[0].querySelector('.row-actions [aria-label="Delete"]').click(); return true;`);
+    step('Delete on the open email closes it and does not open the next one', await until(`${H} return subj(rows()[0]) === ${JSON.stringify(second)} && !!document.querySelector('#reader .reader-empty');`)
+      && (await wait(1200), await js(`${H} return !document.querySelector('#reader article.msg') && !document.querySelector('#thread-list .row.selected') && rows()[0].classList.contains('cursor');`)),
+      await js(`${H} return { msg: !!document.querySelector('#reader article.msg'), rows: rows().slice(0, 2).map((r) => r.className) };`));
+    await js(`${H} rows()[0].querySelector('.row-open').click(); return true;`);
+    await until(`return !!document.querySelector('#reader article.msg');`);
+    await js(`document.querySelector('#reader .reader-toolbar [aria-label="Delete (#)"]').click(); return true;`);
+    step('Delete in the open email also does not open the next one', await until(`return !!document.querySelector('#reader .reader-empty');`)
+      && (await wait(1200), await js(`return !document.querySelector('#reader article.msg');`)));
+
     await js(`${H} const r = rows(); for (const i of [0, 1, 2]) { const c = r[i].querySelector('.row-check'); c.checked = true; c.dispatchEvent(new Event('change')); } return true;`);
     step('ticking 3 rows shows "3 selected"', await until(`return !document.getElementById('bulk-bar').hidden && /3 selected/.test(document.getElementById('bulk-bar').textContent);`));
     step('the bar and tick boxes are drawn on screen', await until(`${H} const b = document.getElementById('bulk-bar');
