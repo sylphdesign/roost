@@ -164,9 +164,9 @@ module.exports = async ({ win, getState, test, quit }) => {
     await pick('mailside');
     await until(() => inView('mailside', `return document.querySelectorAll('#thread-list .row').length > 5;`), 15000);
     await wait(800);
-    // In the list: the buttons that show when the pointer is over the newsletter row.
+    // In the list: Unsubscribe next to the sender, Archive and Delete on the right (as when the pointer is over the row).
     await inView('mailside', `const s = document.createElement('style'); s.id = 'shot-hover';
-      s.textContent = '.row.shot-hover .row-actions { display: flex !important; } .row.shot-hover { background: var(--hover); }';
+      s.textContent = '.row.shot-hover .row-actions { display: flex !important; } .row.shot-hover .row-open { background: var(--hover); } .row.shot-hover .row-from { margin-right: 92px; } .row.shot-hover .row-unsub { opacity: 1; } .row.shot-hover .row-date { visibility: hidden; }';
       document.head.appendChild(s);
       const r = [...document.querySelectorAll('#thread-list .row')].find((x) => /Weekly Digest/.test(x.textContent)); r.classList.add('shot-hover'); return true;`);
     await closeup('mailside', 'closeup-unsubscribe-list', `const r = [...document.querySelectorAll('#thread-list .row')].find((x) => /Weekly Digest/.test(x.textContent)).getBoundingClientRect();
