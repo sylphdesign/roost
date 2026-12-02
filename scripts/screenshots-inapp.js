@@ -186,6 +186,12 @@ module.exports = async ({ win, getState, test, quit }) => {
     await closeup('mailside', 'closeup-unsubscribed', `const t = document.querySelector('#reader .reader-toolbar').getBoundingClientRect(); return { x: t.x, y: t.y, width: t.width, height: t.height };`);
     await inView('mailside', `document.getElementById('col-list').style.visibility = 'hidden'; return true;`); // a plain background behind the message
     await closeup('mailside', 'closeup-unsubscribed-toast', `const s = document.querySelector('#toasts .toast').getBoundingClientRect(); return { x: s.x - 10, y: s.y - 10, width: s.width + 20, height: s.height + 20 };`);
+
+    // Keep in the top bar: one sign-in per account covers Keep, Drive and Docs (one shared window profile).
+    await pick('topkeepx');
+    await until(async () => /One sign-in for this account/.test(await inView('topkeepx', 'return document.body.textContent;').catch(() => '')), 8000);
+    await wait(500);
+    await closeup('topkeepx', 'closeup-one-sign-in', `const d = document.querySelector('div').getBoundingClientRect(); return { x: d.x - 24, y: d.y - 16, width: d.width + 48, height: d.height + 32 };`);
   } catch (err) {
     console.log('screenshot run failed:', err && err.stack || err);
   }

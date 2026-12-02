@@ -16,7 +16,7 @@ Keep your Client secret private. Never post it or commit it to git.
 
 Google blocks its normal sign-in inside embedded and automated browsers. So:
 - Gmail and Calendar use the official API and your own key.
-- Keep, Drive and Docs open in a private Chrome (or Edge or Brave) window with its own profile. Google Chrome must be installed.
+- Keep, Drive and Docs open in a private Chrome (or Edge or Brave) window. Each Google account has one private profile that all three share. Google Chrome must be installed.
 
 ## Part 1: Make the project
 
@@ -96,9 +96,10 @@ Roost asks for these permissions:
 
 ## Calendar and the top bar
 
-- Click the **Google Calendar** button in the top bar. The first time for each account, sign in once for Calendar. Calendar refuses a sign-in with a different account than the one it follows.
+- **One sign-in per Google account.** When you sign in to Gmail in Roost, Google asks for Gmail and Calendar together, and the sign-in page opens in that account's private Chrome window. That one sign-in covers Gmail, Calendar, Keep, Drive and Docs.
 - The top bar follows the **active Gmail tab**. Calendar, Keep, Drive and Docs use the account of the last Gmail tab you picked.
-- The first time for each account, you sign in once in the private Chrome window for Keep, Drive and Docs.
+- Accounts you signed in to before 0.2.7: if Calendar still asks, sign in once in Calendar (or sign in to that Gmail again). If Keep, Drive or Docs ask, sign in once in any one of them; the other two follow. Calendar refuses a sign-in with a different account than the one it follows.
+- Signing out of Calendar does not sign Gmail out (and the other way round).
 
 ## Optional: go beyond Testing
 

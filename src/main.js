@@ -35,8 +35,8 @@ const { PRESETS, GROUPS } = require('./presets');
 const { runAiTask } = require('./ai');
 const { spawn, execFile } = require('child_process');
 const { parseUnread } = require('./unread');
-const { ChromeAccount, findChrome, browserName } = require('./chrome-bridge');
-const { GmailAccount, GmailStore, CONTRACT } = require('./gmail-api');
+const { ChromeAccount, findChrome, browserName, findMainPid } = require('./chrome-bridge');
+const { GmailAccount, GmailStore, CONTRACT, CALENDAR_SCOPE } = require('./gmail-api');
 const { CalendarAccount, CALENDAR_CONTRACT } = require('./google-calendar');
 
 const SIDEBAR = 76;
@@ -700,7 +700,8 @@ const profileDirOf = (id) => path.join(app.getPath('userData'), 'chrome-profiles
 
 // ---------- the top bar follows the Gmail account you use ----------
 // Calendar, Keep, Drive and Docs in the top bar open as the Gmail account of the last Gmail tab you picked.
-// Each (app, account) pair has its own sign-in: a Calendar key, or a private Chrome profile.
+// One sign-in per Google account: the Gmail sign-in also covers Calendar (one Google key), and it runs in
+// that account's private Chrome profile, which Keep, Drive and Docs share ("google-<Gmail tile id>").
 
 const linksToMail = (svc) => !!svc && groupOf(svc) === 'top' && (svc.type === 'calendar' || !!presetOf(svc).googleWindow);
 const mailServices = () => config.services.filter((s) => s.type === 'gmail' && s.mode === 'api');
@@ -721,7 +722,15 @@ const idOfKey = (key) => String(key).split('|')[0];
 const emailOfKey = (key) => String(key).split('|')[1] || '';
 const keysOf = (map, id) => [...map.keys()].filter((k) => idOfKey(k) === id);
 const isCurrentKey = (key) => { const svc = svcById(idOfKey(key)); return !!svc && keyOf(svc) === key; };
-const profileNameOf = (key) => (emailOfKey(key) ? `${idOfKey(key)}-${emailOfKey(key).replace(/[^a-z0-9]+/g, '_')}` : key);
+const oldProfileNameOf = (key) => (emailOfKey(key) ? `${idOfKey(key)}-${emailOfKey(key).replace(/[^a-z0-9]+/g, '_')}` : key);
+// The Gmail tile that holds this Google account, and the Chrome profile all of that account's web apps share.
+const gmailIdOf = (email) => (email ? mailServices().find((s) => mailEmailOf(s.id) === String(email).toLowerCase())?.id || null : null);
+const sharedProfileName = (gmailId) => `google-${gmailId}`;
+const profileNameOf = (key) => {
+  const gid = gmailIdOf(emailOfKey(key));
+  return gid ? sharedProfileName(gid) : oldProfileNameOf(key);
+};
+const isSharedProfile = (dir) => path.basename(dir).startsWith('google-');
 
 function withAuthUser(url, email) {
   if (!email) return url;
@@ -736,13 +745,56 @@ function profileEmails(dir) {
   } catch { return []; }
 }
 
-// An app's old single profile is kept for the account that is signed in to it, so that sign-in is not lost.
+// Is a Chrome running with this profile folder now? (Never move a folder Chrome has open.)
+function profileInUse(dir) {
+  try {
+    const { execFileSync } = require('child_process');
+    return !!findMainPid(execFileSync('/bin/ps', ['-axo', 'pid=,command='], { encoding: 'utf8', timeout: 5000 }), dir);
+  } catch { return true; } // cannot tell: do not move it
+}
+
+// Keep a sign-in the user already has: an older profile signed in to this account (one app's own profile,
+// or the old per-app-and-account one) becomes the account's shared profile, so no new sign-in is needed.
 function adoptOldProfile(svc, key) {
   const email = emailOfKey(key);
-  const from = profileDirOf(svc.id);
   const to = profileDirOf(profileNameOf(key));
-  if (!email || fs.existsSync(to) || !fs.existsSync(from) || !profileEmails(from).includes(email)) return;
-  try { fs.renameSync(from, to); } catch { /* keep the new, empty profile */ }
+  if (!email || fs.existsSync(to)) return;
+  const root = path.dirname(to);
+  const gid = gmailIdOf(email);
+  const names = (() => { try { return fs.readdirSync(root); } catch { return []; } })();
+  const suffix = `-${email.replace(/[^a-z0-9]+/g, '_')}`;
+  const candidates = [oldProfileNameOf(key), svc.id, ...names.filter((n) => n.endsWith(suffix)), ...(gid ? [gid] : []), ...names]
+    .filter((n, i, a) => n && !n.startsWith('google-') && a.indexOf(n) === i);
+  for (const name of candidates) {
+    const from = path.join(root, name);
+    if (!fs.existsSync(from) || !profileEmails(from).includes(email) || profileInUse(from)) continue;
+    try { fs.renameSync(from, to); return; } catch { /* try the next one */ }
+  }
+}
+
+// Gmail signed in and Google gave Calendar too: Calendar for that account uses the same sign-in.
+function shareSignIn(fromKey, { email, refreshToken, scopes }) {
+  if (!email || !refreshToken || !scopes.includes(CALENDAR_SCOPE)) return;
+  for (const cal of config.services.filter((s) => s.type === 'calendar' && s.mode === 'api' && linksToMail(s))) {
+    const key = `${cal.id}|${String(email).toLowerCase()}`;
+    if (key === fromKey) continue;
+    gmailStore.setAccount(key, { email: String(email).toLowerCase(), refreshToken });
+    gmailAccounts.get(key)?.adoptSignIn();
+  }
+}
+
+// Open Google's sign-in page in the account's shared Chrome profile, so that this one sign-in also
+// signs in Keep, Drive and Docs. Without Chrome (or for a brand-new account with no Gmail tile), the normal browser.
+function openSignIn(url, { serviceId, email }) {
+  const svc = svcById(idOfKey(serviceId));
+  const gid = svc && svc.type === 'gmail' ? svc.id : gmailIdOf(email || emailOfKey(serviceId));
+  if (!chromePath || !gid) { shell.openExternal(url); return; }
+  const dir = profileDirOf(sharedProfileName(gid));
+  if (email) adoptOldProfile({ id: '' }, `x|${email}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const child = spawn(chromePath, [`--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', `--app=${url}`], { stdio: 'ignore', detached: true });
+  child.on('error', () => shell.openExternal(url));
+  child.unref();
 }
 
 // The Gmail tab in use changed (or its account signed in): move the top bar to that account.
@@ -775,7 +827,7 @@ function windowPanelPage(svc, entry) {
   const browser = esc(browserName(chromePath));
   const status = entry?.windowOpen ? 'Its window is open.' : 'Its window is closed.';
   const linked = linksToMail(svc) && linkedEmail();
-  const who = linked ? `<p>Account: <b>${esc(linked)}</b> (the Gmail tab you use now).<br>The first time, sign in with this account in the window.</p>` : '';
+  const who = linked ? `<p>Account: <b>${esc(linked)}</b> (the Gmail tab you use now).<br>One sign-in for this account covers Keep, Drive and Docs: they share one private window profile.</p>` : '';
   const html = `<!doctype html><meta charset="utf-8"><title>${esc(svc.name)}</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#15151c;color:#ececf1;
 font:14px -apple-system,BlinkMacSystemFont,sans-serif;text-align:center}div{max-width:480px;padding:24px}
@@ -800,6 +852,7 @@ function refreshPanel(svc) {
   entry.view.webContents.loadURL(windowPanelPage(svc, entry)).catch(() => {});
 }
 
+const startedProfiles = new Set(); // Chrome profiles Roost started in this run
 function startAccount(svc, { open = true } = {}) {
   const key = keyOf(svc);
   if (!chromePath || accounts.has(key)) return accounts.get(key);
@@ -807,7 +860,7 @@ function startAccount(svc, { open = true } = {}) {
   adoptOldProfile(svc, key);
   const acc = new ChromeAccount({
     id: key, url: withAuthUser(svc.url, emailOfKey(key)), profileDir: profileDirOf(profileNameOf(key)), chromePath,
-    titleHint: presetOf(svc).titleHint || hostOf(svc.url),
+    titleHint: presetOf(svc).titleHint || hostOf(svc.url), shared: isSharedProfile(profileDirOf(profileNameOf(key))),
   });
   accounts.set(key, acc);
   acc.on('title', (title) => {
@@ -821,7 +874,15 @@ function startAccount(svc, { open = true } = {}) {
     if (open !== entry.windowOpen) { entry.windowOpen = open; entry.loading = false; refreshPanel(svc); pushState(); }
   });
   acc.on('error', () => {});
-  if (open) acc.isRunning().then((running) => (running ? acc.watch() : acc.open()));
+  // A shared profile may run only because Roost just opened another app of this account in it: open this one too.
+  // A Chrome that ran before Roost started keeps its windows (no second copy).
+  if (open) {
+    acc.isRunning().then((running) => {
+      if (running && !(acc.shared && startedProfiles.has(acc.profileDir))) { if (acc.shared) acc.openedPid = acc.pid; acc.watch(); return; }
+      startedProfiles.add(acc.profileDir);
+      acc.open();
+    });
+  }
   else acc.watch();
   return acc;
 }
@@ -833,7 +894,8 @@ async function stopAccount(idOrKey) {
     const acc = accounts.get(key);
     if (!acc) return;
     accounts.delete(key);
-    await acc.stop().catch(() => {});
+    // A shared profile also holds the account's other Google apps: leave its Chrome running.
+    if (!acc.shared) await acc.stop().catch(() => {});
     acc.dispose();
   }));
 }
@@ -845,6 +907,12 @@ const gmailDeps = {
     if (devEnv('ROOST_OAUTH_AUTO') && !app.isPackaged) { fetch(url).catch(() => {}); return; } // tests: follow the sign-in redirect directly
     shell.openExternal(url);
   },
+  openSignIn: (url, who) => {
+    if (devEnv('ROOST_OAUTH_AUTO') && !app.isPackaged) { if (devEnv('ROOST_E2E_SCRIPT')) (global.roostE2EEvents ||= []).push({ type: 'sign-in', url, ...who }); fetch(url).catch(() => {}); return; }
+    openSignIn(url, who);
+  },
+  // Gmail's sign-in also asks for Calendar when a Calendar is in the top bar: one sign-in for both.
+  extraScopes: (acc) => (acc instanceof GmailAccount && config.services.some((s) => s.type === 'calendar' && s.mode === 'api' && linksToMail(s)) ? [CALENDAR_SCOPE] : []),
   showOpenDialog: async () => {
     if (devEnv('ROOST_TEST_ATTACH')) {
       return devEnv('ROOST_TEST_ATTACH').split(',').map((f) => ({ path: f, name: path.basename(f), size: fs.statSync(f).size }));
@@ -909,6 +977,7 @@ function startGmail(svc) {
     if (svc.type === 'gmail') mailChanged(); // a Gmail account signed in or out: the top bar may follow it
   });
   acc.on('changed', () => sendToGmailView(key, { type: 'changed' }));
+  acc.on('signed-in', (info) => shareSignIn(key, info));
   acc.on('new-mail', ({ threadId, from, subject }) => {
     const current = svcById(svc.id);
     const policy = notifyPolicy(current);
@@ -1026,7 +1095,7 @@ function select(id, { focus = true } = {}) {
   const e = views.get(id);
   if (focus && e && !overlay) e.view.webContents.focus();
   const svc = svcById(id);
-  if (focus && svc.mode === 'window' && !overlay) {
+  if (focus && svc.mode === 'window' && !overlay && !devEnv('ROOST_NO_WINDOWS')) { // tests and screenshots: no real windows
     const acc = accounts.get(keyOf(svc)) || startAccount(svc, { open: false });
     acc?.show().catch(() => {});
   }
@@ -1110,7 +1179,7 @@ async function removeService(id) {
   stopAccount(id).then(async () => {
     const root = path.dirname(profileDirOf(id));
     const names = await fs.promises.readdir(root).catch(() => []);
-    await Promise.all(names.filter((n) => n === id || n.startsWith(`${id}-`))
+    await Promise.all(names.filter((n) => n === id || n.startsWith(`${id}-`) || n === sharedProfileName(id))
       .map((n) => fs.promises.rm(path.join(root, n), { recursive: true, force: true })));
   }).catch(() => {});
   stopGmail(id, { signOut: true });

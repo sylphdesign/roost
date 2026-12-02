@@ -17,6 +17,12 @@ module.exports = async ({ win, getState, test, quit }) => {
     const a = await call('gmaila01', 'gmail', 'signIn');
     step('Gmail A signs in', a.ok && a.email === 'test.user@example.com', a);
     step('top bar uses Gmail A', await until(() => getState().topEmail === 'test.user@example.com'), getState().topEmail);
+    // One sign-in: Gmail's sign-in also covered Calendar, so Calendar is signed in with no sign-in of its own.
+    const ev = (global.roostE2EEvents || []).find((e) => e.type === 'sign-in' && e.serviceId === 'gmaila01');
+    step('Gmail sign-in asked for Calendar too', !!ev && /auth%2Fcalendar|auth\/calendar/.test(ev.url), ev && ev.url);
+    const sh = await call('cal00001', 'gcal', 'getStatus');
+    step('Calendar is signed in by the Gmail sign-in', sh.ok && sh.signedIn && sh.email === 'test.user@example.com'
+      && store()['cal00001|test.user@example.com'].refresh === store().gmaila01.refresh, sh);
     const c1 = await call('cal00001', 'gcal', 'signIn');
     step('Calendar signs in as Gmail A', c1.ok && c1.email === 'test.user@example.com', c1);
 

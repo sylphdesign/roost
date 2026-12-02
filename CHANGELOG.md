@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.7 — 2026-12-02
+
+### Changed
+- **One sign-in per Google account.** Signing in to Gmail now also covers Calendar, Keep, Drive and Docs for that account.
+  - Google asks for Gmail and Calendar together, so Calendar needs no sign-in of its own.
+  - The sign-in page opens in the account's private Chrome window, and Keep, Drive and Docs now share that one window profile. So that same sign-in signs them in too.
+  - Accounts already signed in keep their sign-ins: Roost reuses a window profile that is already signed in to the account.
+- Signing out of Calendar no longer ends the Gmail sign-in it shares (and the other way round).
+
 ## 0.2.6 — 2026-12-02
 
 ### Changed

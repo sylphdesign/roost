@@ -1,9 +1,9 @@
 // Google Calendar inside Roost, through Google's official Calendar API.
 // Uses the same Google key and sign-in flow as Gmail (see gmail-api.js: GoogleAccount).
 const crypto = require('crypto');
-const { GoogleAccount, ApiError, mapLimit } = require('./gmail-api');
+const { GoogleAccount, ApiError, mapLimit, CALENDAR_SCOPE } = require('./gmail-api');
 
-const CAL_SCOPE = 'https://www.googleapis.com/auth/calendar';
+const CAL_SCOPE = CALENDAR_SCOPE;
 // Test hook only: a packaged (shipped) app always talks to Google.
 const IS_PACKAGED = (() => { try { return !!process.versions.electron && require('electron').app?.isPackaged === true; } catch { return false; } })();
 const CAL_BASE = (!IS_PACKAGED && process.env.ROOST_CALENDAR_API_BASE) || 'https://www.googleapis.com';
